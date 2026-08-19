@@ -1,0 +1,70 @@
+syntax = "proto3";
+
+package scheduler.v1;
+
+service WorkerService {
+  rpc ExecuteTask(TaskRequest) returns (TaskResult);
+  rpc GetTaskStatus(TaskStatusRequest) returns (TaskStatusResponse);
+  rpc Health(HealthRequest) returns (HealthResponse);
+}
+
+message ResourceRequest {
+  uint32 cpu_units = 1;
+  uint64 memory_mb = 2;
+}
+
+message TaskRequest {
+  string task_id = 1;
+  string attempt_id = 2;
+  string task_type = 3;
+  string payload = 4;
+  ResourceRequest resources = 5;
+  uint32 execution_timeout_seconds = 6;
+}
+
+enum ExecutionStatus {
+  EXECUTION_STATUS_UNSPECIFIED = 0;
+  EXECUTION_STATUS_WAITING_FOR_RESOURCES = 1;
+  EXECUTION_STATUS_RUNNING = 2;
+  EXECUTION_STATUS_SUCCEEDED = 3;
+  EXECUTION_STATUS_FAILED = 4;
+  EXECUTION_STATUS_CANCELLED = 5;
+}
+
+message Failure {
+  string code = 1;
+  string message = 2;
+  bool retryable = 3;
+}
+
+message TaskResult {
+  string task_id = 1;
+  string attempt_id = 2;
+  ExecutionStatus status = 3;
+  string output = 4;
+  Failure failure = 5;
+  int64 duration_ms = 6;
+  string worker_id = 7;
+}
+
+message TaskStatusRequest {
+  string attempt_id = 1;
+}
+
+message TaskStatusResponse {
+  string attempt_id = 1;
+  ExecutionStatus status = 2;
+  string worker_id = 3;
+}
+
+message HealthRequest {}
+
+message HealthResponse {
+  string worker_id = 1;
+  string status = 2;
+  uint32 total_cpu_units = 3;
+  uint32 available_cpu_units = 4;
+  uint64 total_memory_mb = 5;
+  uint64 available_memory_mb = 6;
+  uint32 active_tasks = 7;
+}
