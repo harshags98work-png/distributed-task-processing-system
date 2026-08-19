@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -e '.[dev]'
+      - run: ruff check .
+      - run: pytest --cov=task_orchestrator --cov-report=term-missing
+
+  cpp-and-grpc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install C++ and Python dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ libgrpc++-dev libprotobuf-dev protobuf-compiler protobuf-compiler-grpc
+          python -m pip install -e .
+      - name: Build and test the resource scheduler
+        run: |
+          cmake -S worker -B build/worker -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/worker --parallel
+          ctest --test-dir build/worker --output-on-failure
+      - name: Verify Python-to-C++ gRPC communication
+        run: |
+          ./build/worker/task_worker > worker.log 2>&1 &
+          WORKER_TARGET=localhost:50051 python integration/worker_rpc_check.py
+
+  containers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose config --quiet
+      - run: docker compose build worker orchestrator
